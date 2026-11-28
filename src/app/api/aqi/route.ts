@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getLiveAqiPayload } from "@/lib/aqi";
-import { getHouseholdProfile } from "@/lib/db";
+import {
+  DEFAULT_HOUSEHOLD_PROFILE,
+  getHouseholdProfile,
+  safeDbRead,
+} from "@/lib/db";
 import { getRequestUserId } from "@/lib/db/session";
 
 export const runtime = "nodejs";
@@ -40,7 +44,11 @@ export async function GET(request: Request) {
       lon = parsedCoords.data.lon;
     } else {
       const userId = getRequestUserId(request);
-      const profile = await getHouseholdProfile(userId);
+      const { data: profile } = await safeDbRead(
+        "/api/aqi profile",
+        () => getHouseholdProfile(userId),
+        DEFAULT_HOUSEHOLD_PROFILE
+      );
       lat = profile.homeLat;
       lon = profile.homeLon;
       if (!nameParam) {

@@ -11,10 +11,13 @@ import {
   getLiveAqiPayload,
 } from "@/lib/aqi";
 import {
+  DEFAULT_HOUSEHOLD_PROFILE,
+  DEFAULT_SAVED_LOCATIONS,
   getCompletedPlanIdsForDate,
   getHouseholdProfile,
   getTodayDateKey,
   listSavedLocations,
+  safeDbRead,
 } from "@/lib/db";
 import {
   checkRateLimit,
@@ -25,6 +28,7 @@ import type { CityComparisonItem, LiveAqiPayload } from "@/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 const GEMINI_MODEL = "gemini-3.8-flash";
 const GEMINI_MODEL_FALLBACKS = [
@@ -137,7 +141,11 @@ export async function POST(request: Request) {
     }
 
     const userId = getRequestUserId(request);
-    const profile = await getHouseholdProfile(userId);
+    const { data: profile } = await safeDbRead(
+      "/api/chat profile",
+      () => getHouseholdProfile(userId),
+      DEFAULT_HOUSEHOLD_PROFILE
+    );
     const loc = parsed.data.location ?? {
       name: profile.homeCity,
       lat: profile.homeLat,
@@ -151,14 +159,19 @@ export async function POST(request: Request) {
       console.warn("[/api/chat] Live AQI fetch failed:", aqiErr);
     }
 
-    const completedIds = await getCompletedPlanIdsForDate(
-      userId,
-      getTodayDateKey()
-    );
+    const [{ data: completedIds }, { data: saved }] = await Promise.all([
+      safeDbRead(
+        "/api/chat completions",
+        () => getCompletedPlanIdsForDate(userId, getTodayDateKey()),
+        [] as string[]
+      ),
+      safeDbRead(
+        "/api/chat savedLocations",
+        () => listSavedLocations(userId),
+        DEFAULT_SAVED_LOCATIONS
+      ),
+    ]);
     const planItems = buildTodaysPlan(liveAqi, profile, new Set(completedIds));
-
-    // Fetch compact snapshots for up to 4 saved cities so Vayu can compare real data
-    const saved = await listSavedLocations(userId);
     const comparisons: CityComparisonItem[] = [];
     await Promise.all(
       saved.slice(0, 4).map(async (sLoc) => {
@@ -204,7 +217,7 @@ export async function POST(request: Request) {
             temperature: 0.4,
             maxOutputTokens: 1024,
             abortSignal: AbortSignal.timeout(
-              modelId === GEMINI_MODEL ? 4500 : 7500
+              modelId === GEMINI_MODEL ? 3500 : 5000
             ),
           },
         });
@@ -262,11 +275,20 @@ export async function POST(request: Request) {
     });
   } catch (err) {
     logChatServerError("/api/chat POST", err);
+    const status =
+      err && typeof err === "object" && "status" in err
+        ? Number((err as { status?: unknown }).status)
+        : 0;
+    const message =
+      status === 400 || status === 401 || status === 403
+        ? "AI key rejected or unauthorized — verify GEMINI_API_KEY in your deployment environment."
+        : status === 429
+          ? "Gemini API quota is temporarily busy — please tap Retry in a few seconds."
+          : "Vayu couldn't connect right now. Check server logs or try again in a moment.";
     return NextResponse.json(
       {
         unavailable: true,
-        error:
-          "Vayu couldn't connect right now. Check server logs or try again in a moment.",
+        error: message,
       },
       { status: 503 }
     );

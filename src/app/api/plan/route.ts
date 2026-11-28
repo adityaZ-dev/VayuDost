@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { buildTodaysPlan, getLiveAqiPayload } from "@/lib/aqi";
 import {
+  DEFAULT_HOUSEHOLD_PROFILE,
   getCompletedPlanIdsForDate,
   getHouseholdProfile,
   getTodayDateKey,
+  safeDbRead,
   togglePlanCompletion,
 } from "@/lib/db";
 import { getRequestUserId } from "@/lib/db/session";
@@ -25,7 +27,11 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const userId = getRequestUserId(request);
-    const profile = await getHouseholdProfile(userId);
+    const { data: profile } = await safeDbRead(
+      "/api/plan profile",
+      () => getHouseholdProfile(userId),
+      DEFAULT_HOUSEHOLD_PROFILE
+    );
 
     const latRaw = searchParams.get("lat");
     const lonRaw = searchParams.get("lon");
@@ -45,7 +51,11 @@ export async function GET(request: Request) {
     }
 
     const dateKey = getTodayDateKey();
-    const completedIds = await getCompletedPlanIdsForDate(userId, dateKey);
+    const { data: completedIds } = await safeDbRead(
+      "/api/plan completions",
+      () => getCompletedPlanIdsForDate(userId, dateKey),
+      [] as string[]
+    );
     const items = buildTodaysPlan(aqi, profile, new Set(completedIds));
 
     return NextResponse.json({ dateKey, items });

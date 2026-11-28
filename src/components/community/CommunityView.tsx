@@ -117,6 +117,7 @@ export function CommunityView({ cityName }: CommunityViewProps) {
   const [reports, setReports] = useState<PollutionReportRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [dbUnavailable, setDbUnavailable] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const [categoryFilter, setCategoryFilter] = useState<
@@ -176,8 +177,10 @@ export function CommunityView({ cityName }: CommunityViewProps) {
         if (!res.ok) throw new Error("Load failed");
         const data = (await res.json()) as {
           reports: PollutionReportRecord[];
+          dbUnavailable?: boolean;
         };
         setReports(data.reports ?? []);
+        setDbUnavailable(Boolean(data.dbUnavailable));
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") return;
         setError("Could not load neighborhood reports right now.");
@@ -466,6 +469,15 @@ export function CommunityView({ cityName }: CommunityViewProps) {
       ) : error ? (
         <div className="vayu-card p-6 text-sm text-[#7C3A06] dark:text-amber-200">
           {error}
+        </div>
+      ) : dbUnavailable ? (
+        <div className="vayu-card p-6 text-center">
+          <p className="text-sm font-medium text-[var(--vayu-text)]">
+            Community database is not initialized yet.
+          </p>
+          <p className="mt-1 text-xs text-[var(--vayu-text-secondary)]">
+            Attach Vercel Postgres / Neon (`DATABASE_URL`) and redeploy so VayuDost automatically syncs Prisma tables.
+          </p>
         </div>
       ) : filteredReports.length === 0 ? (
         <div className="vayu-card p-8 text-center">

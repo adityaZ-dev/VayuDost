@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getHouseholdProfile, upsertHouseholdProfile } from "@/lib/db";
+import {
+  DEFAULT_HOUSEHOLD_PROFILE,
+  getHouseholdProfile,
+  safeDbRead,
+  upsertHouseholdProfile,
+} from "@/lib/db";
 import { getRequestUserId } from "@/lib/db/session";
 
 export const runtime = "nodejs";
@@ -28,8 +33,12 @@ const profilePatchSchema = z.object({
 export async function GET(request: Request) {
   try {
     const userId = getRequestUserId(request);
-    const profile = await getHouseholdProfile(userId);
-    return NextResponse.json({ profile });
+    const { data: profile, dbUnavailable } = await safeDbRead(
+      "/api/profile GET",
+      () => getHouseholdProfile(userId),
+      DEFAULT_HOUSEHOLD_PROFILE
+    );
+    return NextResponse.json({ profile, dbUnavailable });
   } catch (err) {
     console.error("[/api/profile GET] failed:", err);
     return NextResponse.json(

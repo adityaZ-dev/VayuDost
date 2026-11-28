@@ -2,8 +2,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { searchLocations } from "@/lib/aqi";
 import {
+  DEFAULT_SAVED_LOCATIONS,
   listSavedLocations,
   removeSavedLocation,
+  safeDbRead,
   saveLocation,
 } from "@/lib/db";
 import { getRequestUserId } from "@/lib/db/session";
@@ -38,8 +40,12 @@ export async function GET(request: Request) {
     }
 
     const userId = getRequestUserId(request);
-    const locations = await listSavedLocations(userId);
-    return NextResponse.json({ locations });
+    const { data: locations, dbUnavailable } = await safeDbRead(
+      "/api/locations GET",
+      () => listSavedLocations(userId),
+      DEFAULT_SAVED_LOCATIONS
+    );
+    return NextResponse.json({ locations, dbUnavailable });
   } catch (err) {
     console.error("[/api/locations GET] failed:", err);
     return NextResponse.json(

@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { getLiveAqiPayload } from "@/lib/aqi";
-import { listSavedLocations } from "@/lib/db";
+import {
+  DEFAULT_SAVED_LOCATIONS,
+  listSavedLocations,
+  safeDbRead,
+} from "@/lib/db";
 import { getRequestUserId } from "@/lib/db/session";
 import type { CityComparisonItem } from "@/types";
 
@@ -10,7 +14,11 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   try {
     const userId = getRequestUserId(request);
-    const locations = await listSavedLocations(userId);
+    const { data: locations } = await safeDbRead(
+      "/api/compare locations",
+      () => listSavedLocations(userId),
+      DEFAULT_SAVED_LOCATIONS
+    );
 
     const results = await Promise.all(
       locations.slice(0, 6).map(async (loc): Promise<CityComparisonItem> => {

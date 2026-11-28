@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
+  EMPTY_COMMUNITY_SUMMARY,
   createCommunityReport,
   listActiveCommunityReports,
+  safeDbRead,
 } from "@/lib/db";
 import { checkRateLimit, getClientIdentifier } from "@/lib/db/session";
 
@@ -31,13 +33,20 @@ export async function GET(request: Request) {
     const sortParam = searchParams.get("sort");
     const sort = sortParam === "top" ? "top" : "recent";
 
-    const data = await listActiveCommunityReports({ city, sort });
-    return NextResponse.json(data, {
-      status: 200,
-      headers: {
-        "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
-      },
-    });
+    const { data, dbUnavailable } = await safeDbRead(
+      "/api/community GET",
+      () => listActiveCommunityReports({ city, sort }),
+      { reports: [], summary: EMPTY_COMMUNITY_SUMMARY }
+    );
+    return NextResponse.json(
+      { ...data, dbUnavailable },
+      {
+        status: 200,
+        headers: {
+          "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
+        },
+      }
+    );
   } catch (err) {
     console.error("[/api/community GET] failed:", err);
     return NextResponse.json(
