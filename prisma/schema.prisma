@@ -1,0 +1,83 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model HouseholdProfile {
+  id             String   @id @default(cuid())
+  userId         String   @unique @map("user_id")
+  homeCity       String   @map("home_city")
+  homeLat        Float    @map("home_lat")
+  homeLon        Float    @map("home_lon")
+  hasAdults                 Boolean  @default(true) @map("has_adults")
+  hasChildren               Boolean  @default(false) @map("has_children")
+  hasElderly                Boolean  @default(false) @map("has_elderly")
+  hasRespiratorySensitivity Boolean  @default(false) @map("has_respiratory_sensitivity")
+  onboardingComplete        Boolean  @default(false) @map("onboarding_complete")
+  commuteMode               String   @default("public_transport") @map("commute_mode")
+  exerciseHabit  String   @default("light_outdoor") @map("exercise_habit")
+  cookingFuel    String   @default("lpg_electric") @map("cooking_fuel")
+  hasAirPurifier Boolean  @default(false) @map("has_air_purifier")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("household_profiles")
+}
+
+model SavedLocation {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  name      String
+  country   String?
+  admin1    String?
+  lat       Float
+  lon       Float
+  isDefault Boolean  @default(false) @map("is_default")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("saved_locations")
+}
+
+model DailyPlanCompletion {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  dateKey     String   @map("date_key")
+  actionId    String   @map("action_id")
+  completed   Boolean  @default(true)
+  completedAt DateTime @default(now()) @map("completed_at")
+
+  @@unique([userId, dateKey, actionId])
+  @@map("daily_plan_completions")
+}
+
+model PollutionReport {
+  id          String          @id @default(cuid())
+  city        String
+  locality    String
+  category    String
+  severity    String
+  description String
+  status      String          @default("reported")
+  upvotes     Int             @default(1)
+  createdAt   DateTime        @default(now()) @map("created_at")
+  expiresAt   DateTime        @map("expires_at")
+  votes       PollutionVote[]
+
+  @@index([city, expiresAt])
+  @@map("pollution_reports")
+}
+
+model PollutionVote {
+  id        String          @id @default(cuid())
+  reportId  String          @map("report_id")
+  voterId   String          @map("voter_id")
+  createdAt DateTime        @default(now()) @map("created_at")
+  report    PollutionReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@unique([reportId, voterId])
+  @@map("pollution_votes")
+}

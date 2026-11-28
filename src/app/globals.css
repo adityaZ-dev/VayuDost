@@ -1,0 +1,154 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --vayu-bg: #f7f9f7;
+  --vayu-surface: #ffffff;
+  --vayu-surface-muted: #f0f4f1;
+  --vayu-border: #e1eae3;
+  --vayu-primary: #287a55;
+  --vayu-primary-hover: #206445;
+  --vayu-mint: #e6f3eb;
+  --vayu-blue: #eaf2fb;
+  --vayu-lavender: #f2eef9;
+  --vayu-orange: #fef2e4;
+  --vayu-text: #14241b;
+  --vayu-text-secondary: #485e52;
+}
+
+.dark {
+  --vayu-bg: #0c1410;
+  --vayu-surface: #14201a;
+  --vayu-surface-muted: #1b2a22;
+  --vayu-border: #25392e;
+  --vayu-primary: #399e6f;
+  --vayu-primary-hover: #46b581;
+  --vayu-mint: #163023;
+  --vayu-blue: #152838;
+  --vayu-lavender: #251e35;
+  --vayu-orange: #312114;
+  --vayu-text: #eff5f1;
+  --vayu-text-secondary: #a2baac;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--vayu-bg);
+    color: var(--vayu-text);
+    transition:
+      background-color 0.22s ease,
+      color 0.18s ease;
+    font-family:
+      "Google Sans",
+      "Plus Jakarta Sans",
+      "Inter",
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      Roboto,
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--vayu-primary);
+    outline-offset: 2px;
+  }
+}
+
+.vayu-card {
+  background-color: var(--vayu-surface);
+  border: 1px solid var(--vayu-border);
+  border-radius: 16px;
+  box-shadow:
+    0 1px 3px rgba(20, 36, 27, 0.04),
+    0 6px 20px rgba(20, 36, 27, 0.03);
+  transition:
+    background-color 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.dark .vayu-card {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.25),
+    0 8px 24px rgba(0, 0, 0, 0.24);
+}
+
+.vayu-card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px rgba(20, 36, 27, 0.08);
+}
+
+.dark .vayu-card-interactive:hover {
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42);
+}
+
+@keyframes vayu-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 8px 22px rgba(40, 122, 85, 0.24);
+  }
+  50% {
+    transform: scale(1.03);
+    box-shadow: 0 12px 28px rgba(40, 122, 85, 0.36);
+  }
+}
+
+@keyframes vayu-halo-pulse {
+  0%,
+  100% {
+    transform: scale(0.96);
+    opacity: 0.24;
+  }
+  50% {
+    transform: scale(1.04);
+    opacity: 0.42;
+  }
+}
+
+@keyframes vayu-wind-drift {
+  0% {
+    transform: translateX(-12px);
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translateX(18px);
+    opacity: 0.15;
+  }
+}
+
+.vayu-fab-breathe {
+  animation: vayu-breathe 3.8s ease-in-out infinite;
+}
+
+.vayu-halo-pulse {
+  animation: vayu-halo-pulse 3.6s ease-in-out infinite;
+}
+
+.vayu-wind-drift {
+  animation: vayu-wind-drift 5.2s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vayu-fab-breathe,
+  .vayu-halo-pulse,
+  .vayu-wind-drift {
+    animation: none;
+  }
+  .vayu-card-interactive:hover {
+    transform: none;
+  }
+}
