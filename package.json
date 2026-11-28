@@ -6,6 +6,7 @@
     "dev": "next dev --turbopack",
     "build": "prisma generate && next build",
     "postinstall": "prisma generate",
+    "db:push": "prisma db push",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",

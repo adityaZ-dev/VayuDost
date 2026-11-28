@@ -1,5 +1,202 @@
-import { describe, expect, it } from "vitest";
-import { prisma } from "@/lib/db";
+import { describe, expect, it, vi } from "vitest";
+
+interface MemProfile {
+  id: string;
+  userId: string;
+  homeCity: string;
+  homeLat: number;
+  homeLon: number;
+  hasAdults: boolean;
+  hasChildren: boolean;
+  hasElderly: boolean;
+  hasRespiratorySensitivity: boolean;
+  onboardingComplete: boolean;
+  commuteMode: string;
+  exerciseHabit: string;
+  cookingFuel: string;
+  hasAirPurifier: boolean;
+  updatedAt: Date;
+}
+
+interface MemReport {
+  id: string;
+  city: string;
+  locality: string;
+  category: string;
+  severity: string;
+  description: string;
+  status: string;
+  upvotes: number;
+  createdAt: Date;
+  expiresAt: Date;
+}
+
+interface MemVote {
+  id: string;
+  reportId: string;
+  voterId: string;
+  createdAt: Date;
+}
+
+interface MemCompletion {
+  id: string;
+  userId: string;
+  dateKey: string;
+  actionId: string;
+  completed: boolean;
+  completedAt: Date;
+}
+
+const { mockPrisma } = vi.hoisted(() => {
+  const memProfiles = new Map<string, MemProfile>();
+  const memCompletions = new Map<string, MemCompletion>();
+  const memReports = new Map<string, MemReport>();
+  const memVotes = new Map<string, MemVote>();
+  let idCounter = 1;
+
+  const core = {
+    householdProfile: {
+      findUnique: async ({ where }: { where: { userId: string } }) =>
+        memProfiles.get(where.userId) ?? null,
+      create: async ({ data }: { data: Omit<MemProfile, "id" | "updatedAt"> }) => {
+        const row: MemProfile = {
+          ...data,
+          id: `prof-${idCounter++}`,
+          updatedAt: new Date(),
+        };
+        memProfiles.set(data.userId, row);
+        return row;
+      },
+      update: async ({
+        where,
+        data,
+      }: {
+        where: { userId: string };
+        data: Partial<MemProfile>;
+      }) => {
+        const existing = memProfiles.get(where.userId)!;
+        const updated = { ...existing, ...data, updatedAt: new Date() };
+        memProfiles.set(where.userId, updated);
+        return updated;
+      },
+    },
+    savedLocation: {
+      findMany: async () => [],
+      findFirst: async () => null,
+      create: async ({ data }: { data: Record<string, unknown> }) => ({
+        id: `loc-${idCounter++}`,
+        createdAt: new Date(),
+        ...data,
+      }),
+      updateMany: async () => ({ count: 0 }),
+      update: async ({ data }: { data: Record<string, unknown> }) => data,
+      delete: async () => ({}),
+    },
+    dailyPlanCompletion: {
+      findMany: async ({
+        where,
+      }: {
+        where: { userId: string; dateKey: string; completed: boolean };
+      }) =>
+        Array.from(memCompletions.values()).filter(
+          (c) =>
+            c.userId === where.userId &&
+            c.dateKey === where.dateKey &&
+            c.completed === where.completed
+        ),
+      upsert: async ({
+        where,
+        update,
+        create,
+      }: {
+        where: {
+          userId_dateKey_actionId: { userId: string; dateKey: string; actionId: string };
+        };
+        update: Partial<MemCompletion>;
+        create: Omit<MemCompletion, "id" | "completedAt">;
+      }) => {
+        const k = `${where.userId_dateKey_actionId.userId}|${where.userId_dateKey_actionId.dateKey}|${where.userId_dateKey_actionId.actionId}`;
+        const existing = memCompletions.get(k);
+        if (existing) {
+          const next = { ...existing, ...update };
+          memCompletions.set(k, next);
+          return next;
+        }
+        const row: MemCompletion = {
+          ...create,
+          id: `comp-${idCounter++}`,
+          completedAt: new Date(),
+        };
+        memCompletions.set(k, row);
+        return row;
+      },
+    },
+    pollutionReport: {
+      findMany: async ({ where }: { where: { expiresAt: { gt: Date } } }) =>
+        Array.from(memReports.values())
+          .filter((r) => r.expiresAt > where.expiresAt.gt)
+          .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()),
+      findUnique: async ({ where }: { where: { id: string } }) =>
+        memReports.get(where.id) ?? null,
+      create: async ({ data }: { data: Omit<MemReport, "id" | "createdAt"> }) => {
+        const row: MemReport = {
+          ...data,
+          id: `rep-${idCounter++}`,
+          createdAt: new Date(),
+        };
+        memReports.set(row.id, row);
+        return row;
+      },
+      update: async ({
+        where,
+        data,
+      }: {
+        where: { id: string };
+        data: Partial<MemReport>;
+      }) => {
+        const existing = memReports.get(where.id)!;
+        const next = { ...existing, ...data };
+        memReports.set(where.id, next);
+        return next;
+      },
+      delete: async ({ where }: { where: { id: string } }) => {
+        memReports.delete(where.id);
+      },
+    },
+    pollutionVote: {
+      findUnique: async ({
+        where,
+      }: {
+        where: { reportId_voterId: { reportId: string; voterId: string } };
+      }) => {
+        const k = `${where.reportId_voterId.reportId}|${where.reportId_voterId.voterId}`;
+        return memVotes.get(k) ?? null;
+      },
+      create: async ({ data }: { data: { reportId: string; voterId: string } }) => {
+        const row: MemVote = {
+          id: `vote-${idCounter++}`,
+          reportId: data.reportId,
+          voterId: data.voterId,
+          createdAt: new Date(),
+        };
+        memVotes.set(`${data.reportId}|${data.voterId}`, row);
+        return row;
+      },
+    },
+  };
+
+  return {
+    mockPrisma: {
+      ...core,
+      $transaction: async <T>(fn: (tx: typeof core) => Promise<T>) => fn(core),
+    },
+  };
+});
+
+vi.mock("@/lib/db/prisma", () => ({
+  prisma: mockPrisma,
+}));
+
 import { checkRateLimit } from "@/lib/db/session";
 import { GET as getAqi } from "@/app/api/aqi/route";
 import { GET as getProfile, PUT as putProfile } from "@/app/api/profile/route";
@@ -13,7 +210,7 @@ import {
 import { PATCH as patchCommunity } from "@/app/api/community/[id]/route";
 
 describe("API routes integration & server safety", () => {
-  it("reads and persists household profile updates in SQLite via /api/profile", async () => {
+  it("reads and persists household profile updates via /api/profile", async () => {
     const uid = `vitest-user-${Date.now()}`;
     const putReq = new Request("http://localhost/api/profile", {
       method: "PUT",
@@ -125,7 +322,6 @@ describe("API routes integration & server safety", () => {
         body: JSON.stringify({ message: "hello" }),
       });
       const res = await postChat(req);
-      // Fails cleanly at API-key check (503) rather than schema 400
       expect(res.status).toBe(503);
     } finally {
       if (prevKey !== undefined) {
@@ -156,7 +352,6 @@ describe("API routes integration & server safety", () => {
     expect(createdJson.report.upvotes).toBe(1);
     expect(createdJson.report.status).toBe("reported");
 
-    // 2nd upvote by neighbor A -> still reported (2 < 3)
     const up1 = await patchCommunity(
       new Request(`http://localhost/api/community/${reportId}`, {
         method: "PATCH",
@@ -175,7 +370,6 @@ describe("API routes integration & server safety", () => {
     expect(up1Json.report.upvotes).toBe(2);
     expect(up1Json.report.status).toBe("reported");
 
-    // Duplicate upvote attempt by same neighbor A -> 409 Conflict
     const dupUp1 = await patchCommunity(
       new Request(`http://localhost/api/community/${reportId}`, {
         method: "PATCH",
@@ -189,7 +383,6 @@ describe("API routes integration & server safety", () => {
     );
     expect(dupUp1.status).toBe(409);
 
-    // 3rd upvote by neighbor B -> upgrades status to corroborated
     const up2 = await patchCommunity(
       new Request(`http://localhost/api/community/${reportId}`, {
         method: "PATCH",
@@ -208,7 +401,6 @@ describe("API routes integration & server safety", () => {
     expect(up2Json.report.upvotes).toBe(3);
     expect(up2Json.report.status).toBe("corroborated");
 
-    // Verify GET summary + list
     const listRes = await getCommunity(
       new Request(`http://localhost/api/community?city=${encodeURIComponent(city)}`)
     );
@@ -221,7 +413,6 @@ describe("API routes integration & server safety", () => {
     expect(listJson.summary.topCategory).toBe("waste_burning");
     expect(listJson.summary.corroboratedCount).toBe(1);
 
-    // Resolve cleanly
     const resDone = await patchCommunity(
       new Request(`http://localhost/api/community/${reportId}`, {
         method: "PATCH",
@@ -235,8 +426,6 @@ describe("API routes integration & server safety", () => {
       report: { status: string };
     };
     expect(doneJson.report.status).toBe("resolved");
-
-    await prisma.pollutionReport.delete({ where: { id: reportId } });
   });
 
   it("enforces sliding-window rate limits and rejects invalid AQI coordinates", async () => {

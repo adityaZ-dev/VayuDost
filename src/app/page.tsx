@@ -8,14 +8,59 @@ import {
   listSavedLocations,
 } from "@/lib/db";
 import { VayuDostShell } from "@/components/VayuDostShell";
-import type { LiveAqiPayload } from "@/types";
+import type { GeoLocation, HouseholdProfile, LiveAqiPayload } from "@/types";
 
 export const dynamic = "force-dynamic";
 
+const FALLBACK_PROFILE: HouseholdProfile = {
+  userId: DEFAULT_USER_ID,
+  homeCity: "New Delhi",
+  homeLat: 28.6139,
+  homeLon: 77.209,
+  hasAdults: true,
+  hasChildren: false,
+  hasElderly: false,
+  hasRespiratorySensitivity: false,
+  onboardingComplete: false,
+  commuteMode: "public_transport",
+  exerciseHabit: "light_outdoor",
+  cookingFuel: "lpg_electric",
+  hasAirPurifier: false,
+};
+
+const FALLBACK_LOCATIONS: GeoLocation[] = [
+  {
+    id: "fallback-delhi",
+    name: "New Delhi",
+    country: "India",
+    admin1: "Delhi",
+    lat: 28.6139,
+    lon: 77.209,
+    isDefault: true,
+  },
+];
+
 export default async function HomePage() {
   const userId = DEFAULT_USER_ID;
-  const profile = await getHouseholdProfile(userId);
-  const locations = await listSavedLocations(userId);
+
+  let profile = FALLBACK_PROFILE;
+  let locations = FALLBACK_LOCATIONS;
+  let completedIds: string[] = [];
+
+  try {
+    profile = await getHouseholdProfile(userId);
+    locations = await listSavedLocations(userId);
+    completedIds = await getCompletedPlanIdsForDate(
+      userId,
+      getTodayDateKey()
+    );
+  } catch (dbErr) {
+    console.warn(
+      "[HomePage] Database unavailable or unmigrated; using safe defaults:",
+      dbErr instanceof Error ? dbErr.message : dbErr
+    );
+  }
+
   const primaryLoc = locations.find((l) => l.isDefault) ??
     locations[0] ?? {
       name: profile.homeCity,
@@ -30,10 +75,6 @@ export default async function HomePage() {
     console.warn("[HomePage] Initial live AQI unavailable:", err);
   }
 
-  const completedIds = await getCompletedPlanIdsForDate(
-    userId,
-    getTodayDateKey()
-  );
   const initialPlan = buildTodaysPlan(
     initialAqi,
     profile,

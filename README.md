@@ -27,7 +27,7 @@ VayuDost is a GenAI-powered clean-air companion that helps families and communit
   - Open-Meteo Air Quality & Weather APIs (`PM2.5`, `PM10`, `NO2`, `SO2`, `O3`, `CO`, US AQI kept separate, temp, humidity, wind, hourly series)
   - Optional WAQI nearest official station lookup (`WAQI_API_TOKEN`)
   - Official **Indian CPCB NAQI** piecewise linear sub-index calculation (`src/lib/aqi/cpcb.ts`)
-- **Database:** Prisma ORM + SQLite (`prisma/schema.prisma`: `HouseholdProfile`, `SavedLocation`, `DailyPlanCompletion`, `PollutionReport`, `PollutionVote`)
+- **Database:** Prisma ORM + PostgreSQL (`prisma/schema.prisma`: `HouseholdProfile`, `SavedLocation`, `DailyPlanCompletion`, `PollutionReport`, `PollutionVote`)
 - **Audio Wellness:** Zero-asset **Web Audio API** soundscape synthesizer (`src/components/audio/AmbientAudioPlayer.tsx`)
 
 ---
@@ -43,12 +43,25 @@ Every call to `POST /api/chat` constructs a structured server prompt from real v
 
 ---
 
+## Deploy to Vercel
+
+1. Import `adityaZ-dev/VayuDost` in [Vercel](https://vercel.com/new).
+2. In your Vercel project, go to **Storage → Create Database → Neon / Postgres** (sets `DATABASE_URL` automatically).
+3. Add **Environment Variables**:
+   - `GEMINI_API_KEY`: your Gemini API key
+   - `WAQI_API_TOKEN` *(optional)*: WAQI station token for official city monitors
+4. Deploy! Vercel runs `npm run build` (`prisma generate && next build`).
+5. Push the schema once to your Postgres database:
+   ```bash
+   npx prisma db push
+   ```
+
 ## Local Setup
 
 ```bash
 npm install
 cp .env.example .env.local
-# Add your real GEMINI_API_KEY (and optional WAQI_API_TOKEN) to .env.local
+# Add DATABASE_URL (PostgreSQL connection string) and GEMINI_API_KEY in .env.local
 npx prisma generate && npx prisma db push
 npm run dev
 ```
@@ -61,5 +74,3 @@ npm run typecheck
 npm run test
 npm run build
 ```
-
-> **Production deployment note:** Replace the SQLite datasource in `prisma/schema.prisma` with PostgreSQL and back rate limiting with Redis when deploying to multi-instance serverless platforms such as Vercel.
